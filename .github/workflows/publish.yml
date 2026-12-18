@@ -3,7 +3,7 @@ name: 🧬 Publish Version
 # Manual, intentional release. Each job owns one thing, ordered so nothing
 # outward-facing happens until every artifact it refers to exists:
 #
-#   test    → the full 3.10 → 3.14 matrix; gates everything below
+#   test    → the full 3.12 → 3.15 matrix; gates everything below
 #   version → roll CHANGELOG [Unreleased], commit + tag on main. The ONLY job
 #             that writes a file or a tag; it emits the tag used downstream.
 #   image   → check out that tag and push kubed/krm-py:<tag>
@@ -49,11 +49,17 @@ jobs:
   test:
     name: Test
     uses: ./.github/workflows/test.yml
+    # A called job gets no more than its caller grants, and test.yml's results
+    # job asks for these to post its check run.
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
 
   version:
     name: Version
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write   # commit the rolled CHANGELOG and push the tag to main
       id-token: write   # GCP workload-identity federation, for the App token
@@ -157,7 +163,7 @@ jobs:
     name: PyPI
     needs: package
     if: inputs.push
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     environment:
       name: pypi
       url: https://pypi.org/project/kubed-krm
@@ -183,7 +189,7 @@ jobs:
     - package
     - pypi
     if: inputs.push
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write   # create the GitHub Release on the existing tag
     steps:
@@ -225,7 +231,7 @@ jobs:
         cat body.md >> "$GITHUB_STEP_SUMMARY"
 
     - name: Create Release
-      uses: softprops/action-gh-release@v3.0.3
+      uses: softprops/action-gh-release@v3.0.4
       with:
         name: ${{ needs.version.outputs.tag }}
         tag_name: ${{ needs.version.outputs.tag }}
